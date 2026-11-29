@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 import discord
 from discord.ext import commands
 from database import init_db
+from web_server import start_dummy_web_server
 
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
@@ -22,12 +23,21 @@ class ContributionBot(commands.Bot):
         intents = discord.Intents.default()
         intents.members = True
         super().__init__(command_prefix="!", intents=intents)
+        self.web_server: asyncio.base_events.Server | None = None
 
     async def setup_hook(self) -> None:
+        self.web_server = await start_dummy_web_server()
         await init_db()
         for ext in INITIAL_COGS:
             await self.load_extension(ext)
         await self.tree.sync()
+
+    async def close(self) -> None:
+        if self.web_server is not None:
+            self.web_server.close()
+            await self.web_server.wait_closed()
+            self.web_server = None
+        await super().close()
 
     async def on_ready(self) -> None:
         if self.user:
