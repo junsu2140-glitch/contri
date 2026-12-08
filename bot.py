@@ -17,6 +17,10 @@ INITIAL_COGS = [
     "cogs.timer_cog",
 ]
 
+# 테스트/운영할 디스코드 서버 ID를 환경변수 GUILD_ID로 넣거나 직접 숫자로 지정하세요.
+RAW_GUILD_ID = os.getenv("GUILD_ID", "").strip()
+TARGET_GUILD_ID: int | None = int(RAW_GUILD_ID) if RAW_GUILD_ID.isdigit() else None
+
 
 class ContributionBot(commands.Bot):
     def __init__(self) -> None:
@@ -30,7 +34,15 @@ class ContributionBot(commands.Bot):
         await init_db()
         for ext in INITIAL_COGS:
             await self.load_extension(ext)
-        await self.tree.sync()
+
+        if TARGET_GUILD_ID is not None:
+            guild = discord.Object(id=TARGET_GUILD_ID)
+            self.tree.copy_global_to(guild=guild)
+            await self.tree.sync(guild=guild)
+            print(f"[SlashSync] 길드({TARGET_GUILD_ID}) 전용 동기화 완료")
+        else:
+            await self.tree.sync()
+            print("[SlashSync] GUILD_ID 미설정으로 글로벌 동기화 수행")
 
     async def close(self) -> None:
         if self.web_server is not None:
